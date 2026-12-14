@@ -26,11 +26,13 @@ jobs:
 
       - name: Build Debug APK
         working-directory: outflow-android
-        run: gradle assembleDebug
+        run: |
+          printf "allprojects {\n  configurations.all {\n    resolutionStrategy.eachDependency { details ->\n      if (details.requested.group == 'org.jetbrains.kotlin' && details.requested.name.startsWith('kotlin-stdlib')) {\n        details.useVersion '1.8.22'\n      }\n    }\n  }\n}\n" > fix-kotlin.gradle
+          gradle assembleDebug --init-script fix-kotlin.gradle
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Outflow-APK
           path: outflow-android/app/build/outputs/apk/debug/app-debug.apk
-          
+        
