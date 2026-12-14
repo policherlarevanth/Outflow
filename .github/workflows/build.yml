@@ -13,6 +13,52 @@ jobs:
       - name: Unzip project
         run: unzip -o outflow-android-project.zip
 
+      - name: Apply App Icon
+        run: |
+          python3 -m pip install -q pillow
+          python3 - << 'EOF'
+          import os, glob, re
+          from PIL import Image
+
+          img = Image.open("icon.png").convert("RGBA")
+          res_dir = "outflow-android/app/src/main/res"
+
+          for d in glob.glob(os.path.join(res_dir, "mipmap-anydpi*")):
+              for f in glob.glob(os.path.join(d, "ic_launcher*.xml")):
+                  os.remove(f)
+
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, size in sizes.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              for old in glob.glob(os.path.join(out_dir, "ic_launcher*")):
+                  os.remove(old)
+              resized = img.resize((size, size), Image.LANCZOS)
+              resized.save(os.path.join(out_dir, "ic_launcher.png"), "PNG")
+              resized.save(os.path.join(out_dir, "ic_launcher_round.png"), "PNG")
+
+          manifest_path = "outflow-android/app/src/main/AndroidManifest.xml"
+          if os.path.exists(manifest_path):
+              with open(manifest_path, "r") as f:
+                  xml = f.read()
+              if "android:icon=" in xml:
+                  xml = re.sub(r'android:icon="[^"]*"', 'android:icon="@mipmap/ic_launcher"', xml)
+              else:
+                  xml = xml.replace("<application", '<application android:icon="@mipmap/ic_launcher"', 1)
+              if "android:roundIcon=" in xml:
+                  xml = re.sub(r'android:roundIcon="[^"]*"', 'android:roundIcon="@mipmap/ic_launcher_round"', xml)
+              else:
+                  xml = xml.replace("<application", '<application android:roundIcon="@mipmap/ic_launcher_round"', 1)
+              with open(manifest_path, "w") as f:
+                  f.write(xml)
+          EOF
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -35,4 +81,4 @@ jobs:
         with:
           name: Outflow-APK
           path: outflow-android/app/build/outputs/apk/debug/app-debug.apk
-        
+          
